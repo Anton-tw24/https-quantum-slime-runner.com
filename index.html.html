@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUANTUM SLIME RUNNER</title>
+    <style>
+        :root {
+            --bg-body: #030408; --bg-panel: #090b14; --text-main: #f1f5f9; --text-sub: #475569;
+            --border-color: #1e293b; --cyber-neon: #00ffcc; --cyber-pink: #ff0055;
+            --cyber-yellow: #ffee00; --cyber-purple: #a855f7;
+            --gradient-shop: linear-gradient(135deg, #00ffcc, #ff0055);
+            --gradient-panel: linear-gradient(90deg, #0f0c24, #05070a);
+        }
+
+        body.mode-light {
+            --bg-body: #f8fafc; --bg-panel: #ffffff; --text-main: #0f172a; --text-sub: #64748b;
+            --border-color: #cbd5e1; --cyber-neon: #0ea5e9; --cyber-pink: #e11d48;
+            --cyber-yellow: #d97706; --cyber-purple: #7c3aed;
+            --gradient-shop: linear-gradient(135deg, #0ea5e9, #e11d48);
+            --gradient-panel: linear-gradient(90deg, #f1f5f9, #e2e8f0);
+        }
+
+        body.theme-steam {
+            --bg-body: #1c140e; --bg-panel: #2b1f14; --text-main: #f5e6d3; --text-sub: #8c7355;
+            --border-color: #5c4328; --cyber-neon: #d97706; --cyber-pink: #b45309;
+            --cyber-yellow: #f59e0b; --cyber-purple: #78350f;
+            --gradient-shop: linear-gradient(135deg, #f59e0b, #78350f);
+            --gradient-panel: linear-gradient(90deg, #3e2723, #1a0c00);
+        }
+
+        body {
+            font-family: 'Consolas', 'Courier New', monospace, "微軟正黑體";
+            background-color: var(--bg-body); color: var(--text-main);
+            margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; user-select: none; overflow-x: hidden; transition: all 0.25s ease;
+        }
+
+        #top-control-bar { width: 1080px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .difficulty-selector { display: flex; background: var(--bg-panel); border: 2px solid var(--border-color); border-radius: 30px; padding: 4px; }
+        .diff-option { padding: 6px 18px; font-size: 0.85rem; font-weight: bold; cursor: pointer; border-radius: 20px; color: #64748b; transition: all 0.2s; }
+        .diff-option.active[data-diff="normal"] { background: #2563eb; color: #fff; }
+        .diff-option.active[data-diff="hell"] { background: #ea580c; color: #fff; box-shadow: 0 0 8px #ea580c; }
+        .diff-option.active[data-diff="apocalypse"] { background: linear-gradient(45deg, #ff0055, #a855f7); color: #fff; box-shadow: 0 0 10px var(--cyber-pink); }
+
+        .gradient-btn {
+            background: var(--gradient-shop); color: #fff; border: none; padding: 10px 24px;
+            font-size: 0.9rem; font-weight: bold; cursor: pointer; border-radius: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: transform 0.1s;
+        }
+        .gradient-btn:hover { transform: scale(1.02); }
+
+        h1 { font-size: 2.5rem; margin: 5px 0; background: var(--gradient-shop); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: 2px; font-weight: 900; text-align: center; }
+        .gradient-border-wrapper { background: var(--gradient-shop); padding: 4px; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.6); margin-bottom: 20px; }
+        #game-view-container { position: relative; width: 1080px; height: 350px; background: #000; border-radius: 12px; overflow: hidden; }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        #hud {
+            width: 1088px; display: grid; grid-template-columns: 1fr 1fr 1.3fr 1fr; gap: 15px;
+            background: var(--gradient-panel); border: 2px solid var(--border-color); padding: 15px 25px;
+            box-sizing: border-box; font-size: 1rem; font-weight: bold; border-radius: 12px; margin-bottom: 25px;
+        }
+
+        .hp-bar-bg { width: 110px; height: 14px; background: #1e293b; border-radius: 10px; display: inline-block; vertical-align: middle; overflow: hidden; border: 1px solid #475569;}
+        .hp-bar-fill { height: 100%; background: linear-gradient(90deg, #ff0055, #ef4444); width: 100%; transition: width 0.15s; }
+
+        .shop-wrapper-gradient { background: var(--gradient-shop); padding: 4px; border-radius: 16px; width: 1088px; box-sizing: border-box; margin-bottom: 40px; }
+        #shop-container { background: var(--bg-panel); padding: 25px; border-radius: 12px; }
+        .shop-tabs-nav { display: flex; gap: 6px; border-bottom: 2px solid var(--border-color); padding-bottom: 12px; margin-bottom: 20px; overflow-x: auto; }
+        .tab-btn {
+            background: var(--bg-body); border: 1px solid var(--border-color); color: #94a3b8;
+            padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.85rem; white-space: nowrap;
+        }
+        .tab-btn.active { background: var(--gradient-shop); color: white; border: none; }
+
+        .shop-grid-panel { display: none; }
+        .shop-grid-panel.active { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+
+        .shop-item {
+            background: var(--bg-body); border: 2px solid var(--border-color); padding: 14px;
+            text-align: left; cursor: pointer; border-radius: 8px; transition: all 0.2s ease;
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .shop-item:hover { border-color: var(--cyber-neon); transform: translateY(-2px); }
+        .shop-item.owned { border-color: #10b981; background: linear-gradient(180deg, var(--bg-body), #051a10); }
+        .shop-item.equipped { border-color: var(--cyber-yellow); background: linear-gradient(180deg, var(--bg-body), #1e1b05); box-shadow: 0 0 8px rgba(254,240,138,0.2); }
+        
+        .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .item-title { font-weight: bold; font-size: 0.92rem; }
+        .item-desc { font-size: 0.78rem; color: #64748b; line-height: 1.4; min-height: 52px; }
+        .item-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; border-top: 1px dashed var(--border-color); padding-top: 8px; font-size: 0.8rem; }
+        
+        .rarity-badge { font-size: 0.62rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; color: #fff; }
+        .b-common { background: #475569; }
+        .b-rare { background: #2563eb; }
+        .b-epic { background: #7c3aed; }
+        .b-legend { background: linear-gradient(45deg, #ff0055, #ffee00); color: #000; }
+
+        .cost-gold { color: var(--cyber-yellow); font-weight: bold; }
+        .cost-core { color: #c084fc; font-weight: bold; }
+
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(3,5,11,0.96); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 100; transition: all 0.3s ease;
+        }
+        
+        /* 標題頁面樣式 */
+        #title-screen { background: radial-gradient(circle at center, #110c26 0%, #030408 100%); }
+        .animated-title { font-size: 3.6rem; font-weight: 900; letter-spacing: 4px; margin-bottom: 5px; animation: glitchText 3s infinite linear; text-shadow: 0 0 20px rgba(0,255,204,0.6); }
+        
+        @keyframes glitchText {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); filter: hue-rotate(45deg); }
+            100% { transform: scale(1); }
+        }
+
+        #timeline-bar-container { position: absolute; top: 0; left: 0; width: 100%; height: 6px; background: rgba(255,255,255,0.05); }
+        #timeline-bar { width: 100%; height: 100%; background: var(--cyber-neon); }
+
+        .gacha-panel {
+            grid-column: span 3; background: linear-gradient(135deg, #0b1426, #14072b);
+            border: 2px dashed var(--cyber-purple); border-radius: 12px; padding: 20px; text-align: center;
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+        }
+        .color-pool { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+        .color-dot { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; position: relative; }
+        .color-dot.active::after {
+            content: '✓'; position: absolute; top: -3px; right: -3px; background: #10b981; color: #fff; font-size: 8px; width: 14px; height: 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;
+        }
+        .orb-list-display { display: flex; flex-direction: column; gap: 6px; text-align: left; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 0.8rem; }
+        .orb-entry { padding: 4px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; }
+        .orb-entry.owned { background: rgba(16,185,129,0.15); border: 1px solid #10b981; }
+        .orb-entry.equipped { background: rgba(251,191,36,0.25); border: 1px solid #fbbf24; }
+    </style>
+</head>
+<body>
+
+<div id="top-control-bar">
+    <div class="difficulty-selector">
+        <div class="diff-option" data-diff="normal" onclick="changeDifficulty('normal')" id="lang-diff-normal">🔵 常規 (標準速度/簡單)</div>
+        <div class="diff-option" data-diff="hell" onclick="changeDifficulty('hell')" id="lang-diff-hell">🔥 困難 (超極速狂飆)</div>
+        <div class="diff-option active" data-diff="apocalypse" onclick="changeDifficulty('apocalypse')" id="lang-diff-apoc">💀 絕望 (高密度多變地形)</div>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+        <button onclick="toggleLanguage()" style="background:linear-gradient(45deg, #a855f7, #00ffcc); border:none; color:#000; font-weight:bold; cursor:pointer; font-size:0.8rem; padding:6px 16px; border-radius:20px; box-shadow: 0 0 10px rgba(0,255,204,0.4);" id="lang-toggle-btn">🌐 EN / 中文</button>
+        <button onclick="toggleVisualMode()" style="background:var(--bg-panel); border:1px solid var(--border-color); color:var(--text-main); font-weight:bold; cursor:pointer; font-size:0.75rem; padding:5px 14px; border-radius:20px;" id="lang-visual-btn">🌓 切換深淺模式</button>
+        <button onclick="resetData()" style="background:transparent; border:1px solid #ff0055; color:#ff0055; cursor:pointer; font-size:0.75rem; padding:5px 12px; border-radius:20px;" id="lang-reset-btn">洗記憶</button>
+    </div>
+</div>
+
+<h1 id="lang-main-title">QUANTUM SLIME RUNNER</h1>
+
+<div class="gradient-border-wrapper">
+    <div id="game-view-container">
+        <div id="timeline-bar-container"><div id="timeline-bar"></div></div>
+        
+        <div id="title-screen" class="overlay">
+            <div class="animated-title" style="background: var(--gradient-shop); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">QUANTUM SLIME RUNNER</div>
+            <p style="color: #64748b; font-size: 0.95rem; margin-bottom: 25px; letter-spacing: 1px;" id="lang-title-sub">Dimension Corridor Run Protocol v2.0</p>
+            <button class="gradient-btn" style="padding: 14px 60px; font-size: 1.15rem; letter-spacing: 2px; box-shadow: 0 0 20px var(--cyber-neon);" onclick="pressStart()" id="lang-press-start">PRESS START</button>
+        </div>
+
+        <div id="overlay-screen" class="overlay" style="display: none;">
+            <h2 id="menu-title" style="color: #fff; font-size: 2.2rem; margin: 0; letter-spacing: 1px;">終端加載完畢</h2>
+            <p id="menu-desc" style="color: #94a3b8; margin: 10px 0; text-align: center; max-width: 680px; font-size: 0.88rem; line-height: 1.6;">
+                操作：[↑ / SPACE] 跳躍 | <b>[↓ 下蹲] 相位穿透無敵與扁平收縮</b><br>
+                <span style="color:var(--cyber-neon)">解鎖下方全部 24 款原始核心道具、特殊代碼外觀與全新背景演繹。</span>
+            </p>
+            <button class="gradient-btn" style="padding: 12px 55px; font-size: 1.05rem;" onclick="startGame()" id="lang-load-core">載入量子意識</button>
+        </div>
+        <canvas id="gameCanvas" width="1080" height="350"></canvas>
+    </div>
+</div>
+
+<div id="hud">
+    <div><span id="lang-hud-coin">💵 量子金幣</span>: <span id="wallet-money" style="color: var(--cyber-yellow);">$0</span></div>
+    <div><span id="lang-hud-core">🔮 維度碎片</span>: <span id="wallet-cores" style="color: var(--cyber-purple);">0 CORE</span></div>
+    <div><span id="lang-hud-hp">❤️ 生命活性</span>: <div class="hp-bar-bg"><div id="hp-fill" class="hp-bar-fill"></div></div> <span id="hp-text">3/3</span></div>
+    <div><span id="lang-hud-timer">⏳ 異變倒數</span>: <span id="hud-timer" style="color: var(--cyber-pink);">20.0s</span></div>
+</div>
+
+<div class="shop-wrapper-gradient">
+    <div id="shop-container">
+        <div class="shop-tabs-nav">
+            <button class="tab-btn active" onclick="switchTab('tab-tier1')" id="lang-tab-1">🛡️ 體質防禦 (1-6)</button>
+            <button class="tab-btn" onclick="switchTab('tab-tier2')" id="lang-tab-2">⚡ 機動戰術 (7-12)</button>
+            <button class="tab-btn" onclick="switchTab('tab-tier3')" id="lang-tab-3">🪙 金融回收 (13-18)</button>
+            <button class="tab-btn" onclick="switchTab('tab-tier4')" id="lang-tab-4">🌌 觀測因果 (19-24)</button>
+            <button class="tab-btn" onclick="switchTab('tab-skins')" id="lang-tab-5">✨ 特殊代碼皮膚</button>
+            <button class="tab-btn" onclick="switchTab('tab-ui')" id="lang-tab-6">🎛️ UI 主題</button>
+            <button class="tab-btn" onclick="switchTab('tab-bg')" id="lang-tab-7">🏙️ 觀測背景演繹</button>
+            <button class="tab-btn" onclick="switchTab('tab-gacha')" id="lang-tab-8">🎁 量子盲盒</button>
+        </div>
+
+        <div class="shop-grid-panel active" id="tab-tier1">
+            <div class="shop-item" onclick="buyItem('hp_1', 'money', 200)"><div class="item-header"><span id="t1-n1">1. 活性壁重組</span><span class="rarity-badge b-common" id="r-c1">常見</span></div><div class="item-desc" id="t1-d1">基礎最大生命值上限 +1。</div><div class="item-footer"><span id="f-h1">體質</span><span class="cost-gold">💰 200</span></div></div>
+            <div class="shop-item" onclick="buyItem('hp_2', 'money', 400)"><div class="item-header"><span id="t1-n2">2. 多核心冗餘</span><span class="rarity-badge b-rare" id="r-r1">稀有</span></div><div class="item-desc" id="t1-d2">再次提升最大生命值上限 +1。</div><div class="item-footer"><span id="f-h2">體質</span><span class="cost-gold">💰 400</span></div></div>
+            <div class="shop-item" onclick="buyItem('def_1', 'money', 300)"><div class="item-header"><span id="t1-n3">3. 納米流體硬化</span><span class="rarity-badge b-common" id="r-c2">常見</span></div><div class="item-desc" id="t1-d3">受傷時 20% 機率直接免疫此傷害。</div><div class="item-footer"><span id="f-d1">防禦</span><span class="cost-gold">💰 300</span></div></div>
+            <div class="shop-item" onclick="buyItem('def_2', 'money', 600)"><div class="item-header"><span id="t1-n4">4. 重力偏折偏壓</span><span class="rarity-badge b-rare" id="r-r2">稀有</span></div><div class="item-desc" id="t1-d4">永久獲得額外 15% 固定免傷率。</div><div class="item-footer"><span id="f-d2">防禦</span><span class="cost-gold">💰 600</span></div></div>
+            <div class="shop-item" onclick="buyItem('inv_1', 'money', 350)"><div class="item-header"><span id="t1-n5">5. 閃爍常數延展</span><span class="rarity-badge b-common" id="r-c3">常見</span></div><div class="item-desc" id="t1-d5">受傷後的無敵受擊閃爍時間增加 0.5 秒。</div><div class="item-footer"><span id="f-d3">防禦</span><span class="cost-gold">💰 350</span></div></div>
+            <div class="shop-item" onclick="buyItem('revive_1', 'money', 5000)"><div class="item-header"><span id="t1-n6">6. 孿生重組代碼</span><span class="rarity-badge b-legend" id="r-l1">傳奇★</span></div><div class="item-desc" id="t1-d6">血量不幸歸零時，原地強制重組滿血復活一次。</div><div class="item-footer"><span id="f-s1">保命</span><span class="cost-gold">💰 5000</span></div></div>
+        </div>
+
+        <div class="shop-grid-panel" id="tab-tier2">
+            <div class="shop-item" onclick="buyItem('jump_1', 'money', 250)"><div class="item-header"><span id="t2-n1">7. 空中重組常數</span><span class="rarity-badge b-common" id="r-c4">常見</span></div><div class="item-desc" id="t2-d1">允許在空中進行二段彈跳。</div><div class="item-footer"><span id="f-m1">機動</span><span class="cost-gold">💰 250</span></div></div>
+            <div class="shop-item" onclick="buyItem('jump_2', 'cores', 8)"><div class="item-header"><span id="t2-n2">8. 不穩定三段彈跳</span><span class="rarity-badge b-epic" id="r-e1">史詩</span></div><div class="item-desc" id="t2-d2">解除段數限制，解鎖驚人的第三段垂直升空。</div><div class="item-footer"><span id="f-m2">機動</span><span class="cost-core">🔮 8 Cores</span></div></div>
+            <div class="shop-item" onclick="buyItem('dash_1', 'cores', 12)"><div class="item-header"><span id="t2-n3">9. 相位無敵閃現</span><span class="rarity-badge b-epic" id="r-e2">史詩</span></div><div class="item-desc" id="t2-d3">按下 [↓下蹲] 一瞬間，獲得 0.25 秒絕對相位穿透無敵。</div><div class="item-footer"><span id="f-m3">神技</span><span class="cost-core">🔮 12 Cores</span></div></div>
+            <div class="shop-item" onclick="buyItem('size_1', 'money', 450)"><div class="item-header"><span id="t2-n4">10. 物質緊緻坍縮</span><span class="rarity-badge b-rare" id="r-r3">稀有</span></div><div class="item-desc" id="t2-d4">常態形體體積縮小 15%，大幅提高閃避上限。</div><div class="item-footer"><span id="f-m4">形體</span><span class="cost-gold">💰 450</span></div></div>
+            <div class="shop-item" onclick="buyItem('grav_1', 'money', 300)"><div class="item-header"><span id="t2-n5">11. 反重力偏置</span><span class="rarity-badge b-common" id="r-c5">常見</span></div><div class="item-desc" id="t2-d5">物理垂直下落重力變弱，滑翔感增強。</div><div class="item-footer"><span id="f-m5">物理</span><span class="cost-gold">💰 300</span></div></div>
+            <div class="shop-item" onclick="buyItem('fric_1', 'money', 400)"><div class="item-header"><span id="t2-n6">12. 超流體潤滑</span><span class="rarity-badge b-rare" id="r-r4">稀有</span></div><div class="item-desc" id="t2-d6">下蹲壓縮時滑行延伸感與回彈反饋增加。</div><div class="item-footer"><span id="f-m6">物理</span><span class="cost-gold">💰 400</span></div></div>
+        </div>
+
+        <div class="shop-grid-panel" id="tab-tier3">
+            <div class="shop-item" onclick="buyItem('mag_1', 'money', 200)"><div class="item-header"><span id="t3-n1">13. 量子糾纏吸附</span><span class="rarity-badge b-common" id="r-c6">常見</span></div><div class="item-desc" id="t3-d1">解鎖基礎電磁回收功能，吸附周圍代幣。</div><div class="item-footer"><span id="f-e1">經濟</span><span class="cost-gold">💰 200</span></div></div>
+            <div class="shop-item" onclick="buyItem('mag_2', 'money', 500)"><div class="item-header"><span id="t3-n2">14. 萬有黑洞引力</span><span class="rarity-badge b-rare" id="r-r5">稀有</span></div><div class="item-desc" id="t3-d2">極大化金幣位元的磁力偏折吸附半徑。</div><div class="item-footer"><span id="f-e2">經濟</span><span class="cost-gold">💰 500</span></div></div>
+            <div class="shop-item" onclick="buyItem('mult_1', 'money', 600)"><div class="item-header"><span id="t3-n3">15. 溢出點金協議</span><span class="rarity-badge b-rare" id="r-r6">稀有</span></div><div class="item-desc" id="t3-d3">吃到代幣的基本金幣面額永久雙倍 (x2)。</div><div class="item-footer"><span id="f-e3">金流</span><span class="cost-gold">💰 600</span></div></div>
+            <div class="shop-item" onclick="buyItem('mult_2', 'cores', 15)"><div class="item-header"><span id="t3-n4">16. 金融矩陣黑客</span><span class="rarity-badge b-legend" id="r-l2">傳奇★</span></div><div class="item-desc" id="t3-d4">金幣增益疊加（與點金共存變為基本 x3 收益）。</div><div class="item-footer"><span id="f-e4">金流</span><span class="cost-core">🔮 15 Cores</span></div></div>
+            <div class="shop-item" onclick="buyItem('rate_1', 'money', 300)"><div class="item-header"><span id="t3-n5">17. 貨幣代碼繁殖</span><span class="rarity-badge b-common" id="r-c7">常見</span></div><div class="item-desc" id="t3-d5">局內金幣微粒生成間隔縮短 25%。</div><div class="item-footer"><span id="f-e5">回收</span><span class="cost-gold">💰 300</span></div></div>
+            <div class="shop-item" onclick="buyItem('interest_1', 'money', 800)"><div class="item-header"><span id="t3-n6">18. 量子對沖基金</span><span class="rarity-badge b-epic" id="r-e3">史詩</span></div><div class="item-desc" id="t3-d6">每局遊戲結算時，依最終表現倒灌發放 10% 額外利息。</div><div class="item-footer"><span id="f-e6">金流</span><span class="cost-gold">💰 800</span></div></div>
+        </div>
+
+        <div class="shop-grid-panel" id="tab-tier4">
+            <div class="shop-item" onclick="buyItem('vis_1', 'money', 400)"><div class="item-header"><span id="t4-n1">19. 時空超前觀測</span><span class="rarity-badge b-rare" id="r-r7">稀有</span></div><div class="item-desc" id="t4-d1">局內鏡頭稍微拉遠，提供更富餘的右側預警反應時間。</div><div class="item-footer"><span id="f-c1">因果</span><span class="cost-gold">💰 400</span></div></div>
+            <div class="shop-item" onclick="buyItem('slow_1', 'cores', 10)"><div class="item-header"><span id="t4-n2">20. 相位時間膨脹</span><span class="rarity-badge b-epic" id="r-e4">史詩</span></div><div class="item-desc" id="t4-d2">每當史萊姆跳至半空高位，右側障礙物的進擊速度小幅變慢。</div><div class="item-footer"><span id="f-c2">控制</span><span class="cost-core">🔮 10 Cores</span></div></div>
+            <div class="shop-item" onclick="buyItem('luck_1', 'money', 350)"><div class="item-header"><span id="t4-n3">21. 因果機率重校</span><span class="rarity-badge b-common" id="r-c8">常見</span></div><div class="item-desc" id="t4-d3">生成雷射地形時，有 8% 機率使雷射當場解碼崩潰不生成。</div><div class="item-footer"><span id="f-c3">機率</span><span class="cost-gold">💰 350</span></div></div>
+            <div class="shop-item" onclick="buyItem('combo_1', 'money', 500)"><div class="item-header"><span id="t4-n4">22. 連擊狂熱熱情</span><span class="rarity-badge b-rare" id="r-r8">稀有</span></div><div class="item-desc" id="t4-d4">Combo 的衰減續航時長翻倍，更容易聽見究極高音階。</div><div class="item-footer"><span id="f-c4">連鎖</span><span class="cost-gold">💰 500</span></div></div>
+            <div class="shop-item" onclick="buyItem('core_1', 'cores', 20)"><div class="item-header"><span id="t4-n5">23. 碎片共振收集</span><span class="rarity-badge b-legend" id="r-l3">傳奇★</span></div><div class="item-desc" id="t4-d5">每當順利更換多變關卡，有 40% 機率额外獲贈 1 核心碎片。</div><div class="item-footer"><span id="f-c5">碎片</span><span class="cost-core">🔮 20 Cores</span></div></div>
+            <div class="shop-item" onclick="buyItem('score_1', 'money', 600)"><div class="item-header"><span id="t4-n6">24. 高維度經驗增益</span><span class="rarity-badge b-epic" id="r-e5">史詩</span></div><div class="item-desc" id="t4-d6">每秒里程數累加得分效率提升 30%。</div><div class="item-footer"><span id="f-c6">得分</span><span class="cost-gold">💰 600</span></div></div>
+        </div>
+
+        <div class="shop-grid-panel" id="tab-skins">
+            <div class="shop-item" onclick="buyCosmetic('skin', 'code_matrix', 'money', 2000)"><div class="item-header"><span id="sk-n1">💻 數位矩陣原始碼 (0 & 1)</span><span class="rarity-badge b-epic" id="r-e6">史詩</span></div><div class="item-desc" id="sk-d1">完全透明化，改由動態拍打回彈的 0 與 1 原始數位代碼填充！</div><div class="item-footer"><span id="f-s2">外觀</span><span class="cost-gold">💰 2000</span></div></div>
+            <div class="shop-item" onclick="buyCosmetic('skin', 'prismatic', 'cores', 20)"><div class="item-header"><span id="sk-n2">🌈 炫彩變色龍流體</span><span class="rarity-badge b-legend" id="r-l4">傳奇★</span></div><div class="item-desc" id="sk-d2">流體鏡面結構，隨時動態完美折射並融入四大環境生态域！</div><div class="item-footer"><span id="f-s3">外觀</span><span class="cost-core">🔮 20 Cores</span></div></div>
+            <div class="shop-item" onclick="buyCosmetic('skin', 'cyber_skull', 'money', 1200)"><div class="item-header"><span id="sk-n3">💀 骷髏駭客核心殼</span><span class="rarity-badge b-rare" id="r-r9">稀有</span></div><div class="item-desc" id="sk-d3">暗黑透明，史萊姆內部跳動的核心替換為散發螢光的像素骷髏。</div><div class="item-footer"><span id="f-s4">外觀</span><span class="cost-gold">💰 1200</span></div></div>
+            <div class="shop-item" onclick="buyCosmetic('skin', 'neko_slime', 'money', 1000)"><div class="item-header"><span id="sk-n4">🐱 賽博喵咪貓耳突變</span><span class="rarity-badge b-common" id="r-c9">常見</span></div><div class="item-desc" id="sk-d4">頂部多一對貓耳，隨著空中拉伸與落地軟Q壓扁進行動態位移。</div><div class="item-footer"><span id="f-s5">外觀</span><span class="cost-gold">💰 1000</span></div></div>
+        </div>
+
+        <div class="shop-grid-panel" id="tab-ui">
+            <div class="shop-item" onclick="applyUITheme('neon')"><div class="item-header"><span id="ui-n1">預設：原初科幻霓虹</span><span class="rarity-badge b-common" id="r-c10">常見</span></div><div class="item-desc" id="ui-d1">高飽和度的終端黑客控制面板風格。</div><div class="item-footer"><span id="f-u1">主題</span><span id="f-u1-s">🟢 套用</span></div></div>
+            <div class="shop-item" onclick="buyCosmetic('ui', 'steam', 'money', 2500)"><div class="item-header"><span id="ui-n2">⚙️ 黃銅蒸汽龐克工業</span><span class="rarity-badge b-epic" id="r-e7">史詩</span></div><div class="item-desc" id="ui-d2">全面轉為古典機械傳動、黃銅生鏽與齒輪羊皮紙暗色邊界。</div><div class="item-footer"><span id="f-u2">主題</span><span class="cost-gold">💰 2500</span></div></div>
+        </div>
+
+        <div class="shop-grid-panel" id="tab-bg">
+            <div class="shop-item" onclick="buyCosmetic('bg', 'cyber', 'money', 0)"><div class="item-header"><span id="bg-n1">🏙️ 賽博高空矩陣城市</span><span class="rarity-badge b-common" id="r-c11">預設</span></div><div class="item-desc" id="bg-d1">科技未來感滿滿的全息摩天高樓遠景。</div><div class="item-footer"><span id="f-b1">背景</span><span id="f-b1-s">🟢 套用</span></div></div>
+            <div class="shop-item" onclick="buyCosmetic('bg', 'volcano', 'money', 1200)"><div class="item-header"><span id="bg-n2">🌋 熔岩末日活火山</span><span class="rarity-badge b-rare" id="r-r10">稀有</span></div><div class="item-desc" id="bg-d2">遠方滾滾翻騰的末日火山錐與落塵剪影。</div><div class="item-footer"><span id="f-b2">背景</span><span class="cost-gold">💰 1200</span></div></div>
+            <div class="shop-item" onclick="buyCosmetic('bg', 'jungle', 'money', 1500)"><div class="item-header"><span id="bg-n3">🌳 螢光全息仿生叢林</span><span class="rarity-badge b-rare" id="r-r11">稀有</span></div><div class="item-desc" id="bg-d3">發光巨型蕈菇與層層堆疊的仿生叢林樹冠。</div><div class="item-footer"><span id="f-b3">背景</span><span class="cost-gold">💰 1500</span></div></div>
+            <div class="shop-item" onclick="buyCosmetic('bg', 'ruins', 'money', 2000)"><div class="item-header"><span id="bg-n4">🏛️ 超古代失落量子遺跡</span><span class="rarity-badge b-epic" id="r-e8">史詩</span></div><div class="item-desc" id="bg-d4">漂浮在高空中的未知圖騰神殿柱陣剪影。</div><div class="item-footer"><span id="f-b4">背景</span><span class="cost-gold">💰 2000</span></div></div>
+        </div>
+
+        <div class="shop-grid-panel" id="tab-gacha">
+            <div class="gacha-panel">
+                <div style="border-right: 1px dashed var(--border-color); padding-right: 15px;">
+                    <h3 style="margin:0 0 6px 0; color:var(--cyber-yellow); font-size:1.15rem;" id="ga-h1">🎨 果凍染色盲盒</h3>
+                    <p style="margin:0; font-size:0.78rem; color:#64748b;" id="ga-d1">消耗 400 金幣 重塑固有生物染色。點選下方球體即可同步色澤！</p>
+                    <button class="gradient-btn" style="margin-top:12px; padding:6px 20px; font-size:0.8rem;" onclick="rollDyeGacha()" id="ga-b1">🎯 抽取基因染色劑</button>
+                    <div class="color-pool" id="render-gacha-colors"></div>
+                </div>
+                <div>
+                    <h3 style="margin:0 0 6px 0; color:var(--cyber-purple); font-size:1.15rem;" id="ga-h2">🔮 增益能量球盲盒</h3>
+                    <p style="margin:0; font-size:0.78rem; color:#64748b;" id="ga-d2">消耗 800 金幣 抽取拖尾能量球，解鎖背後環繞的永久局內特殊大數值加乘！</p>
+                    <button class="gradient-btn" style="margin-top:12px; padding:6px 20px; font-size:0.8rem; background:linear-gradient(135deg, #a855f7, #ff0055);" onclick="rollOrbGacha()" id="ga-b2">🔮 抽取高維度能量球</button>
+                    <div class="orb-list-display" id="render-orbs-pool" style="margin-top:10px;"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // 全域語系字典 (中英對照)
+    let curLang = 'zh';
+    const langDict = {
+        zh: {
+            diffNormal: "🔵 常規 (標準速度/簡單)", diffHell: "🔥 困難 (超極速狂飆)", diffApoc: "💀 絕望 (高密度多變地形)",
+            visualBtn: "🌓 切換深淺模式", resetBtn: "洗記憶", mainTitle: "QUANTUM SLIME RUNNER",
+            pressStart: "進入遊戲 (PRESS START)", titleSub: "維度廊道奔跑協定 v2.0",
+            menuTitleReady: "終端加載完畢", menuTitleEnd: "🚫 意識流解體",
+            menuDescReady: "操作：[↑ / SPACE] 跳躍 | [↓ 下蹲] 相位穿透無敵與扁平收縮<br><span style='color:#00ffcc'>解鎖下方全部 24 款原始核心道具、特殊代碼外觀與全新背景演繹。</span>",
+            loadCoreBtn: "載入量子意識", hudCoin: "💵 量子金幣", hudCore: "🔮 維度碎片", hudHp: "❤️ 生命活性", hudTimer: "⏳ 異變倒數",
+            tab1: "🛡️ 體質防禦 (1-6)", tab2: "⚡ 機動戰術 (7-12)", tab3: "🪙 金融回收 (13-18)", tab4: "🌌 觀測因果 (19-24)", tab5: "✨ 特殊代碼皮膚", tab6: "🎛️ UI 主題", tab7: "🏙️ 觀測背景演繹", tab8: "🎁 量子盲盒",
+            rc: "常見", rr: "稀有", re: "史詩", rl: "傳奇★", rpre: "預設",
+            fh: "體質", fd: "防禦", fs: "保命", fm: "機動", fe: "經濟", fc: "因果", fu: "主題", fb: "背景", fsk: "外觀",
+            t1n1: "1. 活性壁重組", t1d1: "基礎最大生命值上限 +1。",
+            t1n2: "2. 多核心冗餘", t1d2: "再次提升最大生命值上限 +1。",
+            t1n3: "3. 納米流體硬化", t1d3: "受傷時 20% 機率直接免疫此傷害。",
+            t1n4: "4. 重力偏折偏壓", t1d4: "永久獲得額外 15% 固定免傷率。",
+            t1n5: "5. 閃爍常數延展", t1d5: "受傷後的無敵受擊閃爍時間增加 0.5 秒。",
+            t1n6: "6. 孿生重組代碼", t1d6: "血量不幸歸零時，原地強制重組滿血復活一次。",
+            t2n1: "7. 空中重組常數", t2d1: "允許在空中進行二段彈跳。",
+            t2n2: "8. 不穩定三段彈跳", t2d2: "解除段數限制，解鎖驚人的第三段垂直升空。",
+            t2n3: "9. 相位無敵閃現", t2d3: "按下 [↓下蹲] 一瞬間，獲得 0.25 秒絕對相位穿透無敵。",
+            t2n4: "10. 物質緊緻坍縮", t2d4: "常態形體體積縮小 15%，大幅提高閃避上限。",
+            t2n5: "11. 反重力偏置", t2d5: "物理垂直下落重力變弱，滑翔感增強。",
+            t2n6: "12. 超流體潤滑", t2d6: "下蹲壓縮時滑行延伸感與回彈反饋增加。",
+            t3n1: "13. 量子糾纏吸附", t3d1: "解鎖基礎電磁回收功能，吸附周圍代幣。",
+            t3n2: "14. 萬有黑洞引力", t3d2: "極大化金幣位元的磁力偏折吸附半徑。",
+            t3n3: "15. 溢出點金協議", t3d3: "吃到代幣的基本金幣面額永久雙倍 (x2)。",
+            t3n4: "16. 金融矩陣黑客", t3d4: "金幣增益疊加（與點金共存變為基本 x3 收益）。",
+            t3n5: "17. 貨幣代碼繁殖", t3d5: "局內金幣微粒生成間隔縮短 25%。",
+            t3n6: "18. 量子對沖基金", t3d6: "每局遊戲結算時，依最終表現倒灌發放 10% 額外利息。",
+            t4n1: "19. 時空超前觀測", t4d1: "局內鏡頭稍微拉遠，提供更富餘的右側預警反應時間。",
+            t4n2: "20. 相位時間膨脹", t4d2: "每當史萊姆跳至半空高位，右側障礙物的進擊速度小幅變慢。",
+            t4n3: "21. 因果機率重校", t4d3: "生成雷射地形時，有 8% 機率使雷射當場解碼崩潰不生成。",
+            t4n4: "22. 連擊狂熱熱情", t4d4: "Combo 的衰減續航時長翻倍，更容易聽見究極高音階。",
+            t4n5: "23. 碎片共振收集", t4d5: "每當順利更換多變關卡，有 40% 機率额外獲贈 1 核心碎片。",
+            t4n6: "24. 高維度經驗增益", t4d6: "每秒里程數累加得分效率提升 30%。",
+            skn1: "💻 數位矩陣原始碼 (0 & 1)", skd1: "完全透明化，改由動態拍打回彈的 0 與 1 原始數位代碼填充！",
+            skn2: "🌈 炫彩變色龍流體", skd2: "流體鏡面結構，隨時動態完美折射並融入四大環境生态域！",
+            skn3: "💀 骷髏駭客核心殼", skd3: "暗黑透明，史萊姆內部跳動的核心替換為散發螢光的像素骷髏。",
+            skn4: "🐱 賽博喵咪貓耳突變", skd4: "頂部多一對貓耳，隨著空中拉伸與落地軟Q壓扁進行動態位移。",
+            uin1: "預設：原初科幻霓虹", uid1: "高飽和度的終端黑客控制面板風格。",
+            uin2: "⚙️ 黃銅蒸汽龐克工業", uid2: "全面轉為古典機械傳動、黃銅生鏽與齒輪羊皮紙暗色邊界。",
+            bgn1: "🏙️ 賽博高空矩陣城市", bgd1: "科技未來感滿滿的全息摩天高樓遠景。",
+            bgn2: "🌋 熔岩末日活火山", bgd2: "遠方滾滾翻騰的末日火山錐與落塵剪影。",
+            bgn3: "🌳 螢光全息仿生叢林", bgd3: "發光巨型蕈菇與層層堆疊的仿生叢林樹冠。",
+            bgn4: "🏛️ 超古代失落量子遺跡", bgd4: "漂浮在高空中的未知圖騰神殿柱陣剪影。",
+            gah1: "🎨 果凍染色盲盒", gad1: "消耗 400 金幣 重塑固有生物染色。點選下方球體即可同步色澤！", gab1: "🎯 抽取基因染色劑",
+            gah2: "🔮 增益能量球盲盒", gad2: "消耗 800 金幣 抽取拖尾能量球，解鎖背後環繞的永久局內特殊大數值加乘！", gab2: "🔮 抽取高維度能量球",
+            applied: "★ 已載入", unl: "🟢 已解鎖", eqSk: "👑 外殼武裝", eqUi: "👑 主題武裝", eqBg: "👑 背景套用", applyBtn: "🟢 套用",
+            textImmune: "🛡️ 免疫免傷", textParadox: "◤ 因果悖論：雷射湮滅 ◢", textReconstruct: "🧬 基因強制重組復活！"
+        },
+        en: {
+            diffNormal: "🔵 Normal (Standard Speed)", diffHell: "🔥 Hell (Ultra Hyper Speed)", diffApoc: "💀 Apocalypse (High Density)",
+            visualBtn: "🌓 UI Mode", resetBtn: "Wipe Data", mainTitle: "QUANTUM SLIME RUNNER",
+            pressStart: "PRESS START", titleSub: "Dimension Corridor Protocol v2.0",
+            menuTitleReady: "Terminal Loaded", menuTitleEnd: "🚫 Sequence Collapsed",
+            menuDescReady: "Controls: [↑ / SPACE] Jump | [↓ Duck] Phase Invulnerability & Flat Shrink<br><span style='color:#00ffcc'>Unlock all 24 core items, cosmetic source codes and backgrounds below.</span>",
+            loadCoreBtn: "Load Consciousness", hudCoin: "💵 Coins", hudCore: "🔮 Cores", hudHp: "❤️ Vitality", hudTimer: "⏳ Shift In",
+            tab1: "🛡️ Defense (1-6)", tab2: "⚡ Mobility (7-12)", tab3: "🪙 Economy (13-18)", tab4: "🌌 Paradox (19-24)", tab5: "✨ Code Skins", tab6: "🎛️ UI Theme", tab7: "🏙️ Worlds", tab8: "🎁 Gacha Box",
+            rc: "Common", rr: "Rare", re: "Epic", rl: "Legend★", rpre: "Default",
+            fh: "Vitality", fd: "Defense", fs: "Survival", fm: "Mobility", fe: "Finance", fc: "Causality", fu: "Theme", fb: "World", fsk: "Skin",
+            t1n1: "1. Wall Reassembly", t1d1: "Base maximum HP limit +1.",
+            t1n2: "2. Core Redundancy", t1d2: "Increase maximum HP limit +1 again.",
+            t1n3: "3. Nanofluid Hardening", t1d3: "20% chance to completely ignore damage taken.",
+            t1n4: "4. Gravity Deflection", t1d4: "Permanently gain 15% flat damage mitigation.",
+            t1n5: "5. Blink Extension", t1d5: "Increase post-injury invulnerability duration by 0.5s.",
+            t1n6: "6. Twin Rebirth Code", t1d6: "Instantly revive once with full health upon fatal collapse.",
+            t2n1: "7. Air Reconstruction", t2d1: "Enables an extra mid-air double jump.",
+            t2n2: "8. Unstable Triple Jump", t2d2: "Unlocks a staggering third consecutive vertical leap.",
+            t2n3: "9. Phase Shift Dash", t2d3: "Grants 0.25s total invulnerability instantly upon pressing [↓].",
+            t2n4: "10. Compact Collapse", t2d4: "Shrink constant body size by 15% to boost dodge rates.",
+            t2n5: "11. Anti-Gravity Bias", t2d5: "Weaken falling gravitational pull to extend glide feel.",
+            t2n6: "12. Superfluid Glide", t2d6: "Enhance slide extension and elasticity during compression.",
+            t3n1: "13. Entangled Magnet", t3d1: "Unlock basic electromagnetic token auto-absorption.",
+            t3n2: "14. Black Hole Gravity", t3d2: "Greatly maximize coin bit attraction radius.",
+            t3n3: "15. Overflow Protocol", t3d3: "Permanently double (x2) base value of collected coins.",
+            t3n4: "16. Matrix Currency Hack", t3d4: "Stackable coin boost (brings total yield multiplier to x3).",
+            t3n5: "17. Code Proliferation", t3d5: "Reduce interval of coin particle spawns by 25%.",
+            t3n6: "18. Quantum Hedge Fund", t3d6: "Gain 10% cash bonus dividend based on performance at finish.",
+            t4n1: "19. Future Sight Lens", t4d1: "Slightly pan out camera to increase warning response time.",
+            t4n2: "20. Phase Time Dilation", t4d2: "Slow down incoming obstacles slightly while airborne.",
+            t4n3: "21. Causality Reset", t4d3: "8% chance for a laser layout generation to collapse entirely.",
+            t4n4: "22. Combo Frenzy Rush", t4d4: "Double combo duration decay for easier audio pitch steps.",
+            t4n5: "23. Fragment Resonance", t4d5: "40% chance to receive 1 free Core upon successful biome shift.",
+            t4n6: "24. High-Dim Experience", t4d6: "Increase mileage score accumulation speed by 30%.",
+            skn1: "💻 Binary Matrix Code (0 & 1)", skd1: "Become transparent, filled with pulsating dynamic 0 & 1 source codes!",
+            skn2: "🌈 Prismatic Chameleon", skd2: "Reflective mirror fluid adapts and reflects current biome outlines.",
+            skn3: "💀 Cyber Skull Core", skd3: "Dark shell revealing an inner neon glowing pixel skull structure.",
+            skn4: "🐱 Cybernetic Neko Mutation", skd4: "Grow cat ears that dynamically stretch and flatten with movement.",
+            uin1: "Default: Prime Sci-Fi Neon", uid1: "High-saturation hacker control terminal visual package.",
+            uin2: "⚙️ Steampunk Industrial Brass", uid2: "Transforms borders into rusty brass gears and parchment papers.",
+            bgn1: "🏙️ Cyber City Matrix", bgd1: "Futuristic skyscraper city parallax landscape.",
+            bgn2: "🌋 Doomsday Molten Volcano", bgd2: "Furious erupting volcanic peaks and particle fall silhouettes.",
+            bgn3: "🌳 Holographic Bio-Jungle", bgd3: "Glowing ancient giant mushrooms and bio-canopy layers.",
+            bgn4: "🏛️ Ancient Quantum Ruins", bgd4: "Levitating cybernetic totem pillars and forgotten temple arrays.",
+            gah1: "🎨 Slime Dye Gacha", gad1: "Costs 400 Gold. Reshapes core fluid color. Click nodes to equip!", gab1: "🎯 Roll Mutation Dye",
+            gah2: "🔮 Orbital Buff Gacha", gad2: "Costs 800 Gold. Draw dynamic tail orbs with huge permanent passive buffs!", gab2: "🔮 Roll High-Dim Orb",
+            applied: "★ Loaded", unl: "🟢 Unlocked", eqSk: "👑 Armed", eqUi: "👑 Theme Set", eqBg: "👑 World Set", applyBtn: "🟢 Apply",
+            textImmune: "🛡️ IMMUNE", textParadox: "◤ PARADOX: LASER ANNIHILATION ◢", textReconstruct: "🧬 GENE RECONSTRUCTED!"
+        }
+    };
+
+    function toggleLanguage() {
+        curLang = (curLang === 'zh') ? 'en' : 'zh';
+        applyLocalization();
+        syncShopUI();
+    }
+
+    function applyLocalization() {
+        let d = langDict[curLang];
+        document.getElementById('lang-main-title').innerText = d.mainTitle;
+        document.getElementById('lang-title-sub').innerText = d.titleSub;
+        document.getElementById('lang-press-start').innerText = d.pressStart;
+        document.getElementById('lang-load-core').innerText = d.loadCoreBtn;
+        
+        document.getElementById('lang-visual-btn').innerText = d.visualBtn;
+        document.getElementById('lang-reset-btn').innerText = d.resetBtn;
+        
+        document.getElementById('lang-hud-coin').innerText = d.hudCoin;
+        document.getElementById('lang-hud-core').innerText = d.hudCore;
+        document.getElementById('lang-hud-hp').innerText = d.hudHp;
+        document.getElementById('lang-hud-timer').innerText = d.hudTimer;
+
+        document.getElementById('lang-tab-1').innerText = d.tab1;
+        document.getElementById('lang-tab-2').innerText = d.tab2;
+        document.getElementById('lang-tab-3').innerText = d.tab3;
+        document.getElementById('lang-tab-4').innerText = d.tab4;
+        document.getElementById('lang-tab-5').innerText = d.tab5;
+        document.getElementById('lang-tab-6').innerText = d.tab6;
+        document.getElementById('lang-tab-7').innerText = d.tab7;
+        document.getElementById('lang-tab-8').innerText = d.tab8;
+
+        // Rarity Badges
+        for(let i=1; i<=11; i++) { if(document.getElementById(`r-c${i}`)) document.getElementById(`r-c${i}`).innerText = d.rc; }
+        for(let i=1; i<=11; i++) { if(document.getElementById(`r-r${i}`)) document.getElementById(`r-r${i}`).innerText = d.rr; }
+        for(let i=1; i<=8; i++) { if(document.getElementById(`r-e${i}`)) document.getElementById(`r-e${i}`).innerText = d.re; }
+        for(let i=1; i<=4; i++) { if(document.getElementById(`r-l${i}`)) document.getElementById(`r-l${i}`).innerText = d.rl; }
+        document.getElementById('r-c11').innerText = d.rpre;
+
+        // Footers
+        document.getElementById('f-h1').innerText = d.fh; document.getElementById('f-h2').innerText = d.fh;
+        document.getElementById('f-d1').innerText = d.fd; document.getElementById('f-d2').innerText = d.fd; document.getElementById('f-d3').innerText = d.fd;
+        document.getElementById('f-s1').innerText = d.fs;
+        for(let i=1; i<=6; i++) { document.getElementById(`f-m${i}`).innerText = d.fm; }
+        for(let i=1; i<=6; i++) { document.getElementById(`f-e${i}`).innerText = d.fe; }
+        for(let i=1; i<=6; i++) { document.getElementById(`f-c${i}`).innerText = d.fc; }
+        for(let i=1; i<=5; i++) { document.getElementById(`f-s${i+1}`).innerText = d.fsk; }
+        document.getElementById('f-u1').innerText = d.fu; document.getElementById('f-u2').innerText = d.fu;
+        for(let i=1; i<=4; i++) { document.getElementById(`f-b${i}`).innerText = d.fb; }
+
+        // Core Text IDs
+        let ids = ['t1-n1','t1-d1','t1-n2','t1-d2','t1-n3','t1-d3','t1-n4','t1-d4','t1-n5','t1-d5','t1-n6','t1-d6',
+                   't2-n1','t2-d1','t2-n2','t2-d2','t2-n3','t2-d3','t2-n4','t2-d4','t2-n5','t2-d5','t2-n6','t2-d6',
+                   't3-n1','t3-d1','t3-n2','t3-d2','t3-n3','t3-d3','t3-n4','t3-d4','t3-n5','t3-d5','t3-n6','t3-d6',
+                   't4-n1','t4-d1','t4-n2','t4-d2','t4-n3','t4-d3','t4-n4','t4-d4','t4-n5','t4-d5','t4-n6','t4-d6',
+                   'sk-n1','sk-d1','sk-n2','sk-d2','sk-n3','sk-d3','sk-n4','sk-d4',
+                   'ui-n1','ui-d1','ui-n2','ui-d2','bg-n1','bg-d1','bg-n2','bg-d2','bg-n3','bg-d3','bg-n4','bg-d4',
+                   'ga-h1','ga-d1','ga-b1','ga-h2','ga-d2','ga-b2'];
+        ids.forEach(id => {
+            let cleanKey = id.replace('-','');
+            if(document.getElementById(id) && d[cleanKey]) document.getElementById(id).innerHTML = d[cleanKey];
+        });
+
+        // Difficulty selector translation
+        document.getElementById('lang-diff-normal').innerText = d.diffNormal;
+        document.getElementById('lang-diff-hell').innerText = d.diffHell;
+        document.getElementById('lang-diff-apoc').innerText = d.diffApoc;
+    }
+
+    // 終極全功能複合記憶體
+    let rSave = {
+        money: 1000, cores: 5, difficulty: 'apocalypse', globalMode: 'dark',
+        boughtItems: [], cosmetics: ['color_#38bdf8', 'bg_cyber'],
+        equippedSkin: 'default', equippedColor: '#38bdf8', equippedUI: 'neon', equippedBg: 'cyber',
+        unlockedOrbs: [], equippedOrb: 'none'
+    };
+
+    const GACHA_LIST = [
+        { name: "桃紅暴怒 / Neon Pink", color: "#ff0055" }, { name: "數字矩陣綠 / Cyber Green", color: "#00ffcc" },
+        { name: "黃金財閥 / Solid Gold", color: "#fbbf24" }, { name: "魔幻妖紫 / Abyss Purple", color: "#a855f7" },
+        { name: "冰川極藍", color: "#0ea5e9" }, { name: "晚霞核爆", color: "#f97316" }
+    ];
+
+    const ORB_CONFIGS = {
+        orb_gold: { name: "🪙 點金巨擘球 / Midas Orb", desc: "金幣基礎面額固定 +$2 / Base Cash +$2", color: "#fbbf24" },
+        orb_shield: { name: "🛡️ 相位緩衝球 / Buffer Orb", desc: "受傷無敵延長 0.4 秒 / Invul +0.4s", color: "#38bdf8" },
+        orb_gravity: { name: "👟 羽量反重力球 / Float Orb", desc: "彈跳最高滯空高度增加 15% / Jump Height +15%", color: "#10b981" },
+        orb_magnet: { name: "🧲 超距導引球 / Vortex Orb", desc: "基礎代幣吸附範圍狂飆 +120px / Magnet Range +120px", color: "#a855f7" },
+        orb_score: { name: "📈 高維得分球 / Amplifier Orb", desc: "里程得分常數額外提升 25% / Score Rate +25%", color: "#f43f5e" },
+        orb_luck: { name: "🎲 因果扭曲球 / Paradox Orb", desc: "使雷射不生成的機率翻倍 / Laser Collapse Rate x2", color: "#00ffcc" }
+    };
+
+    const BG_RENDER_CONFIGS = {
+        cyber: { elements: [{x:100, w:60, h:200}, {x:300, w:90, h:260}, {x:550, w:70, h:180}, {x:750, w:110, h:290}, {x:950, w:50, h:220}], style: 'city' },
+        volcano: { elements: [{x:150, r:90}, {x:500, r:140}, {x:850, r:110}], style: 'peaks' },
+        jungle: { elements: [{x:120, h:180, r:40}, {x:380, h:240, r:60}, {x:680, h:150, r:35}, {x:900, h:220, r:55}], style: 'trees' },
+        ruins: { elements: [{x:200, w:40, h:230}, {x:280, w:40, h:230}, {x:500, w:80, h:140}, {x:720, w:40, h:250}, {x:800, w:40, h:250}], style: 'pillars' }
+    };
+
+    if (localStorage.getItem('slime_comprehensive_2026')) {
+        try { rSave = JSON.parse(localStorage.getItem('slime_comprehensive_2026')); } catch(e){}
+    }
+
+    // Web Audio 振盪音效合成器
+    let audioCtx = null;
+    function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    function playSound(type) {
+        try {
+            initAudio(); if (!audioCtx) return;
+            let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination); let now = audioCtx.currentTime;
+            if (type === 'jump') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(160, now); osc.frequency.exponentialRampToValueAtTime(460, now + 0.12);
+                gain.gain.setValueAtTime(0.12, now); gain.gain.linearRampToValueAtTime(0, now + 0.12);
+                osc.start(now); osc.stop(now + 0.12);
+            } else if (type === 'coin') {
+                osc.type = 'sine'; let pitch = 587.33 + (comboCount * 55);
+                osc.frequency.setValueAtTime(pitch, now); osc.frequency.setValueAtTime(pitch * 1.5, now + 0.06);
+                gain.gain.setValueAtTime(0.06, now); gain.gain.linearRampToValueAtTime(0, now + 0.14);
+                osc.start(now); osc.stop(now + 0.14);
+            } else if (type === 'hit') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(190, now); osc.frequency.linearRampToValueAtTime(50, now + 0.25);
+                gain.gain.setValueAtTime(0.22, now); gain.gain.linearRampToValueAtTime(0, now + 0.25);
+                osc.start(now); osc.stop(now + 0.25);
+            } else if (type === 'warp') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(850, now); osc.frequency.exponentialRampToValueAtTime(140, now + 0.18);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.18);
+                osc.start(now); osc.stop(now + 0.18);
+            }
+        } catch(e){}
+    }
+
+    const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+    const overlayScreen = document.getElementById('overlay-screen');
+    const titleScreen = document.getElementById('title-screen');
+    const moneyEl = document.getElementById('wallet-money'); const coresEl = document.getElementById('wallet-cores');
+    const hpTextEl = document.getElementById('hp-text'); const hpFillEl = document.getElementById('hp-fill');
+    const timerEl = document.getElementById('hud-timer'); const timelineBar = document.getElementById('timeline-bar');
+
+    let isPlaying = false; let score = 0; let gameSpeed = 15; let frameCount = 0; let dimensionTicks = 1200;
+    let comboCount = 0; let comboTimer = 0; let screenShake = 0;
+    let squishX = 1.0; let squishY = 1.0;
+
+    let biomes = [
+        { name: '🟢 網格晶圓廠', bg: '#020604', floor: '#041e12', line: '#00ffcc', laser: '#00ffcc', coin: '#ffffff', type: 'code' },
+        { name: '🔴 熔岩焚化爐', bg: '#170202', floor: '#370505', line: '#f97316', laser: '#ef4444', coin: '#ffee00', type: 'fire' },
+        { name: '🟣 虛空極光域', bg: '#0a0518', floor: '#1a0b36', line: '#a855f7', laser: '#c084fc', coin: '#00ffcc', type: 'void' },
+        { name: '🟡 黃銅蒸汽廠', bg: '#140e0a', floor: '#2b1d12', line: '#d97706', laser: '#f59e0b', coin: '#b45309', type: 'steam' }
+    ];
+    let currentBiome = biomes[0];
+
+    let slime = {
+        x: 140, y: 0, baseRx: 26, baseRy: 23, velocityY: 0, isGrounded: true, jumpCount: 0, isDucking: false,
+        currentHp: 3, maxHp: 3, invulFrames: 0, blinkCd: 0, hasRevived: false
+    };
+    let obstacles = []; let coins = []; let floatTexts = [];
+
+    // 新增：按下標題頁面啟動按鈕
+    function pressStart() {
+        initAudio();
+        titleScreen.style.opacity = 0;
+        setTimeout(() => {
+            titleScreen.style.display = 'none';
+            overlayScreen.style.display = 'flex';
+            let d = langDict[curLang];
+            document.getElementById('menu-title').innerHTML = d.menuTitleReady;
+            document.getElementById('menu-desc').innerHTML = d.menuDescReady;
+        }, 300);
+    }
+
+    function toggleVisualMode() {
+        rSave.globalMode = (rSave.globalMode === 'dark') ? 'light' : 'dark';
+        syncGlobalModeUI(); saveProgress();
+    }
+    function syncGlobalModeUI() {
+        document.body.classList.remove('mode-light');
+        if (rSave.globalMode === 'light') document.body.classList.add('mode-light');
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.shop-grid-panel').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active'); event.currentTarget.classList.add('active');
+    }
+
+    function changeDifficulty(diff) {
+        if(isPlaying) return; rSave.difficulty = diff;
+        document.querySelectorAll('.diff-option').forEach(o => {
+            o.classList.remove('active'); if(o.getAttribute('data-diff') === diff) o.classList.add('active');
+        });
+        saveProgress();
+    }
+
+    function buyItem(id, currency, price) {
+        let d = langDict[curLang];
+        if (rSave.boughtItems.includes(id)) return;
+        if (currency === 'money') {
+            if (rSave.money >= price) { rSave.money -= price; rSave.boughtItems.push(id); } else { alert(curLang==='zh'?"金幣不足！":"Insufficient Coins!"); return; }
+        } else {
+            if (rSave.cores >= price) { rSave.cores -= price; rSave.boughtItems.push(id); } else { alert(curLang==='zh'?"碎片不足！":"Insufficient Cores!"); return; }
+        }
+        saveProgress(); syncShopUI();
+    }
+
+    function buyCosmetic(type, key, currency, price) {
+        let fullKey = `${type}_${key}`;
+        if (rSave.cosmetics.includes(fullKey) || price === 0) {
+            if (type === 'skin') rSave.equippedSkin = key;
+            if (type === 'ui') applyUITheme(key);
+            if (type === 'bg') rSave.equippedBg = key;
+            saveProgress(); syncShopUI(); return;
+        }
+        if (currency === 'money') {
+            if (rSave.money >= price) { rSave.money -= price; rSave.cosmetics.push(fullKey); if(type==='skin')rSave.equippedSkin = key; if(type==='bg')rSave.equippedBg = key;} else { alert(curLang==='zh'?"代幣不足！":"Insufficient Coins!"); return; }
+        } else {
+            if (rSave.cores >= price) { rSave.cores -= price; rSave.cosmetics.push(fullKey); if(type==='skin')rSave.equippedSkin = key; if(type==='bg')rSave.equippedBg = key;} else { alert(curLang==='zh'?"碎片不足！":"Insufficient Cores!"); return; }
+        }
+        if (type === 'ui') applyUITheme(key);
+        saveProgress(); syncShopUI();
+    }
+
+    function applyUITheme(theme) {
+        rSave.equippedUI = theme; document.body.classList.remove('theme-steam');
+        if (theme === 'steam') document.body.classList.add('theme-steam');
+    }
+
+    function rollDyeGacha() {
+        if (rSave.money < 400) { alert(curLang==='zh'?"量子餘額不足 400 金幣！":"Requires 400 Coins!"); return; }
+        rSave.money -= 400;
+        let p = GACHA_LIST[Math.floor(Math.random() * GACHA_LIST.length)]; let fullKey = `color_${p.color}`;
+        if (!rSave.cosmetics.includes(fullKey)) rSave.cosmetics.push(fullKey);
+        rSave.equippedColor = p.color; rSave.equippedSkin = 'default';
+        alert(curLang==='zh'?`🎁 染色重組成功！已自動配戴：【${p.name}】！`:`🎁 Genetic Recombination Success! Equipped: [${p.name}]!`); saveProgress(); syncShopUI();
+    }
+
+    function rollOrbGacha() {
+        if (rSave.money < 800) { alert(curLang==='zh'?"量子餘額不足 800 金幣！":"Requires 800 Coins!"); return; }
+        rSave.money -= 800;
+        let keys = Object.keys(ORB_CONFIGS); let rolledKey = keys[Math.floor(Math.random() * keys.length)];
+        if (!rSave.unlockedOrbs.includes(rolledKey)) rSave.unlockedOrbs.push(rolledKey);
+        rSave.equippedOrb = rolledKey;
+        alert(curLang==='zh'?`🔮 能量球共振成功！獲得伴隨拖尾：【${ORB_CONFIGS[rolledKey].name}】！`:`🔮 Orbital Resonance Success! Equipped: [${ORB_CONFIGS[rolledKey].name}]!`);
+        saveProgress(); syncShopUI();
+    }
+
+    function selectOrb(key) {
+        if (!rSave.unlockedOrbs.includes(key) && key !== 'none') return;
+        rSave.equippedOrb = key; saveProgress(); syncShopUI();
+    }
+
+    function syncShopUI() {
+        let d = langDict[curLang];
+        moneyEl.innerText = "$" + rSave.money; coresEl.innerText = rSave.cores + " CORE";
+        
+        document.querySelectorAll('.shop-item').forEach(item => {
+            let onclickStr = item.getAttribute('onclick') || "";
+            if (onclickStr.includes('buyItem')) {
+                let id = onclickStr.split("'")[1];
+                if (rSave.boughtItems.includes(id)) { item.classList.add('owned'); item.querySelector('.item-footer').lastElementChild.innerText = d.applied; }
+            }
+            if (onclickStr.includes('buyCosmetic')) {
+                let parts = onclickStr.replace(/[\(\)'\s]/g, '').split(',');
+                let type = parts[1]; let key = parts[2]; let fullKey = `${type}_${key}`;
+                if (rSave.cosmetics.includes(fullKey) || (type === 'bg' && key === 'cyber')) {
+                    if (!rSave.cosmetics.includes(fullKey) && key === 'cyber') rSave.cosmetics.push(fullKey);
+                    item.classList.add('owned'); item.classList.remove('equipped'); item.querySelector('.item-footer').lastElementChild.innerText = d.unl;
+                    if (type === 'skin' && rSave.equippedSkin === key) { item.classList.add('equipped'); item.querySelector('.item-footer').lastElementChild.innerText = d.eqSk; }
+                    if (type === 'ui' && rSave.equippedUI === key) { item.classList.add('equipped'); item.querySelector('.item-footer').lastElementChild.innerText = d.eqUi; }
+                    if (type === 'bg' && rSave.equippedBg === key) { item.classList.add('equipped'); item.querySelector('.item-footer').lastElementChild.innerText = d.eqBg; }
+                }
+            }
+        });
+
+        if(document.getElementById('f-u1-s')) document.getElementById('f-u1-s').innerText = (rSave.equippedUI==='neon') ? d.eqUi : d.applyBtn;
+        if(document.getElementById('f-b1-s')) document.getElementById('f-b1-s').innerText = (rSave.equippedBg==='cyber') ? d.eqBg : d.applyBtn;
+
+        let poolEl = document.getElementById('render-gacha-colors'); poolEl.innerHTML = "";
+        rSave.cosmetics.forEach(c => {
+            if (c.startsWith('color_')) {
+                let hex = c.split('_')[1]; let dot = document.createElement('div');
+                dot.className = "color-dot"; dot.style.backgroundColor = hex;
+                if (rSave.equippedColor === hex && rSave.equippedSkin === 'default') dot.classList.add('active');
+                dot.onclick = function() { rSave.equippedSkin = 'default'; rSave.equippedColor = hex; saveProgress(); syncShopUI(); };
+                poolEl.appendChild(dot);
+            }
+        });
+
+        let orbPoolEl = document.getElementById('render-orbs-pool'); orbPoolEl.innerHTML = "";
+        let noneEntry = document.createElement('div');
+        noneEntry.className = "orb-entry" + (rSave.equippedOrb === 'none' ? " equipped" : "");
+        noneEntry.innerHTML = `<span>${curLang==='zh'?'❌ 卸下環繞能量球':'❌ Unequip Orb'}</span><span>${rSave.equippedOrb === 'none' ? d.eqSk : (curLang==='zh'?'點擊卸載':'Click')}</span>`;
+        noneEntry.onclick = () => selectOrb('none');
+        orbPoolEl.appendChild(noneEntry);
+
+        Object.keys(ORB_CONFIGS).forEach(key => {
+            let conf = ORB_CONFIGS[key]; let owned = rSave.unlockedOrbs.includes(key);
+            let entry = document.createElement('div');
+            entry.className = "orb-entry" + (owned ? " owned" : "") + (rSave.equippedOrb === key ? " equipped" : "");
+            entry.innerHTML = `<span>${conf.name} <i style='font-size:0.7rem; color:#64748b;'>(${conf.desc})</i></span> <b>${!owned ? (curLang==='zh'?'🔒 未解鎖':'🔒 Locked') : (rSave.equippedOrb === key ? d.eqSk : '✨')}</b>`;
+            if (owned) entry.onclick = () => selectOrb(key);
+            orbPoolEl.appendChild(entry);
+        });
+    }
+
+    function startGame() {
+        initAudio(); overlayScreen.style.display = 'none'; isPlaying = true;
+        score = 0; frameCount = 0; obstacles = []; coins = []; floatTexts = []; dimensionTicks = 1200;
+        currentBiome = biomes[0]; screenShake = 0; comboCount = 0; comboTimer = 0;
+        squishX = 1.0; squishY = 1.0;
+
+        let bonusHp = 0; if (rSave.boughtItems.includes('hp_1')) bonusHp++; if (rSave.boughtItems.includes('hp_2')) bonusHp++;
+        slime.maxHp = 3 + bonusHp; slime.currentHp = slime.maxHp;
+        slime.y = 0; slime.velocityY = 0; slime.jumpCount = 0; slime.isGrounded = true; slime.invulFrames = 0; slime.hasRevived = false;
+        updateHpBarUI();
+
+        if (rSave.difficulty === 'normal') gameSpeed = 8.5;
+        else if (rSave.difficulty === 'hell') gameSpeed = 24.5;
+        else gameSpeed = 13.0;
+
+        window.requestAnimationFrame(renderEngine);
+    }
+
+    function updateHpBarUI() {
+        hpTextEl.innerText = `${slime.currentHp} / ${slime.maxHp}`;
+        hpFillEl.style.width = ((slime.currentHp / slime.maxHp) * 100) + "%";
+    }
+
+    function drawPurchasedBackground() {
+        let bgKey = rSave.equippedBg || 'cyber';
+        let conf = BG_RENDER_CONFIGS[bgKey];
+        if (!conf) return;
+        ctx.fillStyle = (rSave.globalMode === 'light') ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.035)';
+        conf.elements.forEach((el, idx) => {
+            let scrollX = (el.x - (frameCount * 0.4)) % 1150;
+            if (scrollX < -150) scrollX += 1200;
+            if (conf.style === 'city') {
+                ctx.fillRect(scrollX, canvas.height - 45 - el.h, el.w, el.h);
+            } else if (conf.style === 'peaks') {
+                ctx.beginPath(); ctx.moveTo(scrollX - el.r, canvas.height - 45); ctx.lineTo(scrollX, canvas.height - 45 - el.r * 1.2); ctx.lineTo(scrollX + el.r, canvas.height - 45); ctx.fill();
+            } else if (conf.style === 'trees') {
+                ctx.fillRect(scrollX - 4, canvas.height - 45 - el.h, 8, el.h); ctx.beginPath(); ctx.arc(scrollX, canvas.height - 45 - el.h, el.r, 0, Math.PI * 2); ctx.fill();
+            } else if (conf.style === 'pillars') {
+                ctx.fillRect(scrollX, canvas.height - 45 - el.h, el.w, el.h); ctx.fillRect(scrollX - 6, canvas.height - 45 - el.h, el.w + 12, 10);
+            }
+        });
+    }
+
+    function renderEngine() {
+        if (!isPlaying) return;
+        frameCount++;
+        let d = langDict[curLang];
+
+        ctx.save();
+        if (screenShake > 0) { ctx.translate((Math.random()-0.5)*screenShake, (Math.random()-0.5)*screenShake); screenShake *= 0.9; }
+
+        ctx.fillStyle = currentBiome.bg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawPurchasedBackground();
+
+        if (comboTimer > 0) { comboTimer--; if (comboTimer <= 0) comboCount = 0; }
+
+        dimensionTicks--;
+        timerEl.innerText = Math.max(0, dimensionTicks/60).toFixed(1) + "s";
+        timelineBar.style.width = (dimensionTicks / 1200) * 100 + "%";
+        timelineBar.style.backgroundColor = currentBiome.line;
+
+        if (dimensionTicks <= 0) {
+            dimensionTicks = 1200; screenShake = 14;
+            currentBiome = biomes[(biomes.indexOf(currentBiome)+1)%biomes.length];
+            if (rSave.difficulty === 'hell' || rSave.difficulty === 'apocalypse') rSave.cores += 3;
+            else if (Math.random() < 0.3) rSave.cores += 1;
+            if (rSave.boughtItems.includes('core_1') && Math.random() < 0.4) rSave.cores += 1;
+            coresEl.innerText = rSave.cores + " CORE";
+            gameSpeed += 1.0; obstacles = [];
+        }
+
+        ctx.fillStyle = currentBiome.floor; ctx.fillRect(0, canvas.height - 45, canvas.width, 45);
+        ctx.fillStyle = currentBiome.line; ctx.fillRect(0, canvas.height - 45, canvas.width, 3);
+
+        if (slime.invulFrames > 0) slime.invulFrames--;
+        if (slime.blinkCd > 0) slime.blinkCd--;
+
+        if (slime.isGrounded && !slime.isDucking) {
+            squishX = 1.0 + Math.sin(frameCount * 0.12) * 0.03;
+            squishY = 1.0 - Math.sin(frameCount * 0.12) * 0.03;
+        }
+
+        let gDrop = rSave.boughtItems.includes('grav_1') ? 0.54 : 0.66;
+        if (!slime.isGrounded || slime.velocityY !== 0) {
+            slime.velocityY -= gDrop; slime.y += slime.velocityY;
+            if (slime.velocityY > 0) { squishX = 0.88; squishY = 1.18; } 
+            else { squishX = 0.94; squishY = 1.06; }
+            if (slime.y <= 0) {
+                slime.y = 0; slime.velocityY = 0; slime.isGrounded = true; slime.jumpCount = 0;
+                squishX = 1.35; squishY = 0.65;
+            }
+        }
+
+        if (!slime.isDucking) { squishX += (1.0 - squishX) * 0.12; squishY += (1.0 - squishY) * 0.12; }
+
+        let scoreMult = rSave.boughtItems.includes('score_1') ? 1.3 : 1.0;
+        if (rSave.equippedOrb === 'orb_score') scoreMult += 0.25;
+        score += (rSave.difficulty === 'hell' ? 0.6 : 0.2) * scoreMult;
+
+        let coinInterval = rSave.boughtItems.includes('rate_1') ? 24 : 32;
+        if (frameCount % coinInterval === 0) coins.push({ x: 1100, y: Math.random() > 0.5 ? 25 : 95, radius: 7, active: true });
+        
+        let obsInterval = 60;
+        if (rSave.difficulty === 'apocalypse') obsInterval = 22;
+        else if (rSave.difficulty === 'hell') obsInterval = 65;
+
+        if (frameCount % obsInterval === 0) {
+            let luckChance = 0.08;
+            if (rSave.equippedOrb === 'orb_luck') luckChance = 0.16;
+            if (rSave.boughtItems.includes('luck_1') && Math.random() < luckChance) {
+                floatTexts.push({ x: 500, y: 150, text: d.textParadox, timer: 40 });
+            } else {
+                let rand = Math.random(); let obs = { x: 1100, speed: gameSpeed };
+                if (rSave.difficulty === 'apocalypse') {
+                    if (rand < 0.35) { obs.type = 'high_wall'; obs.width = 24; obs.height = 110; }
+                    else if (rand < 0.7) { obs.type = 'ceiling_laser'; obs.width = 22; obs.height = 235; }
+                    else { obs.type = 'sandwich'; obs.width = 32; obs.topY = 125; obs.botY = 55; }
+                } else {
+                    if (rand < 0.5) { obs.type = 'high_wall'; obs.width = 24; obs.height = 55; }
+                    else { obs.type = 'ceiling_laser'; obs.width = 22; obs.height = 235; }
+                }
+                obstacles.push(obs);
+            }
+        }
+
+        // 🪙 全新超流暢全地圖磁鐵回收機制
+        let magRange = 0;
+        if (rSave.boughtItems.includes('mag_1')) magRange = 100;
+        if (rSave.boughtItems.includes('mag_2')) magRange = 250;
+        if (rSave.equippedOrb === 'orb_magnet') magRange += 120;
+
+        for (let i = coins.length - 1; i >= 0; i--) {
+            let c = coins[i]; c.x -= gameSpeed;
+            let coinRealCanvasY = canvas.height - 45 - c.y;
+            let sizeScale = rSave.boughtItems.includes('size_1') ? 0.85 : 1.0;
+            let slimeRealCanvasY = canvas.height - 45 - slime.y - (slime.baseRy * (slime.isDucking ? 0.35 : squishY) * sizeScale);
+            let dist = Math.hypot(c.x - slime.x, coinRealCanvasY - slimeRealCanvasY);
+
+            if (dist < magRange) { 
+                c.x += (slime.x - c.x) * 0.25; 
+                c.y += ((canvas.height - 45 - slimeRealCanvasY) - c.y) * 0.25; 
+            }
+
+            ctx.fillStyle = currentBiome.coin;
+            if (currentBiome.type === 'code') {
+                ctx.font = "bold 12px monospace"; ctx.fillText("1", c.x - 4, canvas.height - 45 - c.y + 4);
+            } else if (currentBiome.type === 'steam') {
+                ctx.save(); ctx.translate(c.x, canvas.height - 45 - c.y); ctx.rotate(frameCount*0.05); ctx.fillRect(-6, -6, 12, 12); ctx.restore();
+            } else {
+                ctx.beginPath(); ctx.arc(c.x, canvas.height - 45 - c.y, c.radius, 0, Math.PI*2); ctx.fill();
+            }
+
+            if (dist < 32 && c.active) {
+                c.active = false; comboCount++; comboTimer = rSave.boughtItems.includes('combo_1') ? 90 : 45; playSound('coin');
+                let pay = 1;
+                if (rSave.boughtItems.includes('mult_1')) pay *= 2;
+                if (rSave.boughtItems.includes('mult_2')) pay *= 2;
+                if (rSave.equippedOrb === 'orb_gold') pay += 2;
+                if (rSave.difficulty === 'hell' || rSave.difficulty === 'apocalypse') pay *= 3;
+                rSave.money += pay; moneyEl.innerText = "$" + rSave.money;
+                floatTexts.push({ x: c.x, y: canvas.height - 45 - c.y, text: `+$${pay}`, timer: 30 });
+                coins.splice(i, 1); continue;
+            }
+            if (c.x < -30) coins.splice(i, 1);
+        }
+
+        // 💥 碰撞演算
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let o = obstacles[i]; o.x -= o.speed;
+            ctx.fillStyle = currentBiome.laser;
+            if (currentBiome.type === 'steam') ctx.globalAlpha = 0.82;
+            if (o.type === 'sandwich') {
+                ctx.fillRect(o.x, 0, o.width, canvas.height - 45 - o.topY); ctx.fillRect(o.x, canvas.height - 45 - o.botY, o.width, o.botY);
+            } else if (o.type === 'ceiling_laser') {
+                ctx.fillRect(o.x, 0, o.width, o.height);
+            } else {
+                ctx.fillRect(o.x, canvas.height - 45 - o.height, o.width, o.height);
+            }
+            ctx.globalAlpha = 1.0;
+
+            let sizeScale = rSave.boughtItems.includes('size_1') ? 0.85 : 1.0;
+            let sH = (slime.baseRy * (slime.isDucking ? 0.35 : squishY) * 2) * sizeScale; 
+            let sW = (slime.baseRx * (slime.isDucking ? 1.45 : squishX)) * sizeScale;
+            let dL = slime.x - sW + 4; let dR = slime.x + sW - 4; let dB = slime.y; let dT = slime.y + sH;
+
+            let hit = false;
+            if (o.type === 'high_wall' && dR > o.x && dL < (o.x + o.width) && dT > 0 && dB < o.height) hit = true;
+            if (o.type === 'ceiling_laser' && dR > o.x && dL < (o.x + o.width) && dT > (350 - 45 - o.height)) hit = true;
+            if (o.type === 'sandwich' && dR > o.x && dL < (o.x + o.width) && (dT > o.topY || dB < o.botY)) hit = true;
+
+            if (hit && slime.invulFrames === 0) {
+                if (rSave.boughtItems.includes('def_1') && Math.random() < 0.2) {
+                    slime.invulFrames = 40; floatTexts.push({ x: slime.x, y: 140, text: d.textImmune, timer: 35 }); continue;
+                }
+                let dmg = 1; if (rSave.boughtItems.includes('def_2') && Math.random() < 0.15) dmg = 0; 
+                if (dmg > 0) {
+                    slime.currentHp -= dmg; screenShake = 12; playSound('hit');
+                    let baseInvul = rSave.boughtItems.includes('inv_1') ? 105 : 75;
+                    if (rSave.equippedOrb === 'orb_shield') baseInvul += 24;
+                    slime.invulFrames = baseInvul; updateHpBarUI();
+                }
+                if (slime.currentHp <= 0) {
+                    if (rSave.boughtItems.includes('revive_1') && !slime.hasRevived) {
+                        slime.hasRevived = true; slime.currentHp = slime.maxHp; slime.invulFrames = 150;
+                        updateHpBarUI(); obstacles = []; floatTexts.push({ x: slime.x, y: 140, text: d.textReconstruct, timer: 50 });
+                    } else { endGame(); ctx.restore(); return; }
+                }
+            }
+            if (o.x < -60) obstacles.splice(i, 1);
+        }
+
+        // 🔮 能量球
+        if (rSave.equippedOrb !== 'none' && ORB_CONFIGS[rSave.equippedOrb]) {
+            let conf = ORB_CONFIGS[rSave.equippedOrb];
+            let orbX = slime.x - 45 - Math.cos(frameCount * 0.1) * 8;
+            let orbY = (canvas.height - 45 - slime.y - 30) + Math.sin(frameCount * 0.15) * 12;
+            ctx.shadowBlur = 15; ctx.shadowColor = conf.color; ctx.fillStyle = conf.color; ctx.beginPath(); ctx.arc(orbX, orbY, 7, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
+        }
+
+        // 🍮 果凍多態
+        let sizeScale = rSave.boughtItems.includes('size_1') ? 0.85 : 1.0;
+        let currY = canvas.height - 45 - slime.y - (slime.baseRy * (slime.isDucking ? 0.35 : squishY) * sizeScale);
+        let rx = slime.baseRx * (slime.isDucking ? 1.45 : squishX) * sizeScale; let ry = slime.baseRy * (slime.isDucking ? 0.35 : squishY) * sizeScale;
+
+        if (slime.invulFrames % 6 < 3) {
+            if (rSave.equippedSkin === 'code_matrix') {
+                ctx.fillStyle = '#00ffcc'; ctx.font = "bold 10px monospace";
+                for(let ix = -rx; ix < rx; ix += 9) {
+                    for(let iy = -ry; iy < ry; iy += 10) {
+                        if ((ix*ix)/(rx*rx) + (iy*iy)/(ry*ry) <= 0.9) ctx.fillText(Math.random() > 0.5 ? "1" : "0", slime.x + ix, currY + iy + 4);
+                    }
+                }
+            } else {
+                ctx.beginPath(); ctx.ellipse(slime.x, currY, rx, ry, 0, 0, Math.PI * 2);
+                if (rSave.equippedSkin === 'prismatic') ctx.fillStyle = currentBiome.line;
+                else if (rSave.equippedSkin === 'cyber_skull') ctx.fillStyle = '#1e293b';
+                else ctx.fillStyle = rSave.equippedColor;
+                ctx.fill();
+                if (rSave.equippedSkin === 'cyber_skull') {
+                    ctx.fillStyle = '#38bdf8'; ctx.font = "bold 14px monospace"; ctx.fillText("💀", slime.x - 7, currY + 5);
+                } else {
+                    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(slime.x + (rx*0.35), currY - (ry*0.1), 3.5, 0, Math.PI*2); ctx.fill();
+                }
+            }
+            if (rSave.equippedSkin === 'neko_slime') {
+                ctx.fillStyle = (rSave.equippedSkin === 'prismatic') ? currentBiome.line : rSave.equippedColor;
+                ctx.beginPath();
+                ctx.moveTo(slime.x - rx * 0.6, currY - ry + 2); ctx.lineTo(slime.x - rx * 0.8, currY - ry - 11); ctx.lineTo(slime.x - rx * 0.2, currY - ry + 1);
+                ctx.moveTo(slime.x + rx * 0.2, currY - ry + 1); ctx.lineTo(slime.x + rx * 0.8, currY - ry - 11); ctx.lineTo(slime.x + rx * 0.6, currY - ry + 2);
+                ctx.fill();
+            }
+        }
+
+        for (let tIdx = floatTexts.length - 1; tIdx >= 0; tIdx--) {
+            let ft = floatTexts[tIdx]; ft.y -= 1.2; ft.timer--;
+            ctx.fillStyle = 'var(--cyber-yellow)'; ctx.font = "bold 12px Consolas"; ctx.fillText(ft.text, ft.x, ft.y);
+            if (ft.timer <= 0) floatTexts.splice(tIdx, 1);
+        }
+
+        ctx.restore();
+        if (isPlaying) window.requestAnimationFrame(renderEngine);
+    }
+
+    function endGame() {
+        isPlaying = false; let d = langDict[curLang];
+        let interest = rSave.boughtItems.includes('interest_1') ? Math.floor(score * 0.1) : 0;
+        rSave.money += interest; saveProgress();
+        
+        document.getElementById('menu-title').innerHTML = d.menuTitleEnd;
+        document.getElementById('menu-desc').innerHTML = curLang==='zh' ? 
+            `本回探索深度：<strong>${Math.floor(score)}</strong> 米${interest > 0 ? ` (對沖利息 +$${interest})` : ''}<br><span style='color:var(--cyber-yellow);'>所有核心數據已固化入庫！</span>` : 
+            `Distance Traveled: <strong>${Math.floor(score)}</strong> m${interest > 0 ? ` (Fund Dividends +$${interest})` : ''}<br><span style='color:var(--cyber-yellow);'>All progress saved into quantum database!</span>`;
+        
+        overlayScreen.style.display = 'flex'; syncShopUI();
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            e.preventDefault(); 
+            if(titleScreen.style.display !== 'none') { pressStart(); }
+            else if (!isPlaying && overlayScreen.style.display !== 'none') { startGame(); }
+            else if (isPlaying) {
+                let maxJumps = 1; if (rSave.boughtItems.includes('jump_1')) maxJumps = 2; if (rSave.boughtItems.includes('jump_2')) maxJumps = 3;
+                if (slime.isGrounded || slime.jumpCount < maxJumps) {
+                    let jForce = 13.0; if (rSave.equippedOrb === 'orb_gravity') jForce = 14.5;
+                    slime.velocityY = jForce; slime.isGrounded = false; slime.jumpCount++; playSound('jump');
+                }
+            }
+        }
+        if (e.code === 'ArrowDown') {
+            e.preventDefault();
+            if (isPlaying) {
+                if (rSave.boughtItems.includes('dash_1') && !slime.isDucking && slime.blinkCd === 0) {
+                    slime.invulFrames = 15; slime.blinkCd = 120; playSound('warp');
+                }
+                slime.isDucking = true; squishX = 1.5; squishY = 0.35;
+            }
+        }
+    });
+
+    document.addEventListener('keyup', function(e) { if (e.code === 'ArrowDown') slime.isDucking = false; });
+    function saveProgress() { localStorage.setItem('slime_comprehensive_2026', JSON.stringify(rSave)); }
+    function resetData() { if(confirm(curLang==='zh'?"確定清洗所有量子記憶？":"Wipe all quantum archives?")) { localStorage.removeItem('slime_comprehensive_2026'); location.reload(); } }
+    window.onload = function() { applyUITheme(rSave.equippedUI); syncGlobalModeUI(); changeDifficulty(rSave.difficulty); applyLocalization(); syncShopUI(); updateHpBarUI(); };
+</script>
+</body>
+</html>
